@@ -6,7 +6,7 @@ class StudentSystemApp:
     def __init__(self, root):
         self.root = root
         self.root.title("全面版学生成绩管理系统")
-        self.root.geometry("850x550")
+        self.root.geometry("850x600") # 稍微拉高一点点窗口适应新控件
         
         # 创建多标签页 (Notebook)
         self.notebook = ttk.Notebook(root)
@@ -18,10 +18,9 @@ class StudentSystemApp:
         self.init_teacher_tab()
         self.init_course_tab()
         self.init_student_tab()
-        self.init_grade_tab() # 成绩查询与排序放在这里
+        self.init_grade_tab()
         
     def get_conn(self):
-        """获取数据库连接并开启外键"""
         conn = sqlite3.connect('school.db')
         conn.execute('PRAGMA foreign_keys = ON;')
         return conn
@@ -30,8 +29,6 @@ class StudentSystemApp:
     def init_major_tab(self):
         tab = ttk.Frame(self.notebook)
         self.notebook.add(tab, text="专业管理")
-        
-        # 录入区域
         frame_top = tk.Frame(tab, pady=10)
         frame_top.pack(fill=tk.X)
         tk.Label(frame_top, text="专业编号:").pack(side=tk.LEFT, padx=5)
@@ -40,8 +37,6 @@ class StudentSystemApp:
         tk.Label(frame_top, text="专业名称:").pack(side=tk.LEFT, padx=5)
         entry_name = tk.Entry(frame_top, width=15)
         entry_name.pack(side=tk.LEFT, padx=5)
-        
-        # 表格区域
         tree = ttk.Treeview(tab, columns=("ID", "Name"), show="headings")
         tree.heading("ID", text="专业编号")
         tree.heading("Name", text="专业名称")
@@ -71,7 +66,6 @@ class StudentSystemApp:
         self.notebook.add(tab, text="班级管理")
         frame_top = tk.Frame(tab, pady=10)
         frame_top.pack(fill=tk.X)
-        
         tk.Label(frame_top, text="班级编号:").pack(side=tk.LEFT)
         entry_id = tk.Entry(frame_top, width=10)
         entry_id.pack(side=tk.LEFT, padx=5)
@@ -182,7 +176,7 @@ class StudentSystemApp:
         tk.Button(frame_top, text="添加课程", command=add_data).pack(side=tk.LEFT, padx=10)
         load_data()
 
-    # ================= 5. 学生管理 (包含核心：删除学生) =================
+    # ================= 5. 学生管理 =================
     def init_student_tab(self):
         tab = ttk.Frame(self.notebook)
         self.notebook.add(tab, text="学生管理")
@@ -221,20 +215,16 @@ class StudentSystemApp:
             finally: conn.close()
             
         def delete_student():
-            """任务书要求：删除某位学生连带删除课程成绩信息"""
             stu_id = entry_del.get().strip()
             if not messagebox.askyesno("确认", f"确定删除学号 {stu_id} 及其所有成绩吗？"): return
             conn = self.get_conn()
-            # 依靠建表时的 ON DELETE CASCADE 实现连带删除成绩
             conn.execute("DELETE FROM Student WHERE StudentID = ?", (stu_id,))
             conn.commit()
             conn.close()
-            messagebox.showinfo("成功", "学生及关联成绩已级联删除！(可去成绩管理页查看)")
+            messagebox.showinfo("成功", "学生及关联成绩已级联删除！")
             load_data()
             
         tk.Button(frame_top, text="添加学生", command=add_data, bg="lightblue").pack(side=tk.LEFT, padx=10)
-        
-        # 删除学生区域
         tk.Label(frame_top, text="  |  要删除的学号:").pack(side=tk.LEFT)
         entry_del = tk.Entry(frame_top, width=10)
         entry_del.pack(side=tk.LEFT, padx=5)
@@ -242,32 +232,54 @@ class StudentSystemApp:
         
         load_data()
 
-    # ================= 6. 成绩信息 (网上查询 & 成绩排序) =================
+    # ================= 6. 成绩管理与查询 (加入特定课程升降序) =================
     def init_grade_tab(self):
         tab = ttk.Frame(self.notebook)
         self.notebook.add(tab, text="成绩管理与查询")
         
-        # 顶部操作区
-        frame_top = tk.Frame(tab, pady=10)
+        # --- 第一行面板：录入与搜索 ---
+        frame_top = tk.Frame(tab, pady=5)
         frame_top.pack(fill=tk.X)
         
         tk.Label(frame_top, text="学号:").pack(side=tk.LEFT)
         entry_sid = tk.Entry(frame_top, width=8)
-        entry_sid.pack(side=tk.LEFT)
+        entry_sid.pack(side=tk.LEFT, padx=2)
         tk.Label(frame_top, text="课程号:").pack(side=tk.LEFT)
         entry_cid = tk.Entry(frame_top, width=8)
-        entry_cid.pack(side=tk.LEFT)
+        entry_cid.pack(side=tk.LEFT, padx=2)
         tk.Label(frame_top, text="分数:").pack(side=tk.LEFT)
         entry_score = tk.Entry(frame_top, width=6)
-        entry_score.pack(side=tk.LEFT)
+        entry_score.pack(side=tk.LEFT, padx=2)
+        tk.Button(frame_top, text="录入成绩", command=lambda: add_grade(), bg="plum").pack(side=tk.LEFT, padx=10)
         
+        tk.Label(frame_top, text=" | 网上查询(按学号):").pack(side=tk.LEFT, padx=5)
+        entry_search = tk.Entry(frame_top, width=10)
+        entry_search.pack(side=tk.LEFT, padx=5)
+        tk.Button(frame_top, text="🔍 查询", command=lambda: search_online(), bg="lightyellow").pack(side=tk.LEFT)
+
+        # --- 第二行面板：特定课程的升降序筛选 (满足你的最新要求) ---
+        frame_sort = tk.Frame(tab, pady=5)
+        frame_sort.pack(fill=tk.X)
+        
+        tk.Label(frame_sort, text="筛选课程(填课程名或课程号):").pack(side=tk.LEFT, padx=5)
+        entry_sort_course = tk.Entry(frame_sort, width=15)
+        entry_sort_course.pack(side=tk.LEFT, padx=5)
+        
+        tk.Label(frame_sort, text="排序规则:").pack(side=tk.LEFT, padx=5)
+        # 使用下拉菜单选择升降序
+        combo_sort = ttk.Combobox(frame_sort, values=["降序 (高分到低分)", "升序 (低分到高分)"], state="readonly", width=18)
+        combo_sort.current(0) # 默认选中降序
+        combo_sort.pack(side=tk.LEFT, padx=5)
+        
+        # --- 数据表格 ---
         tree = ttk.Treeview(tab, columns=("SID", "SName", "CName", "Score"), show="headings")
         tree.heading("SID", text="学号")
         tree.heading("SName", text="姓名")
         tree.heading("CName", text="课程名称")
         tree.heading("Score", text="成绩分数")
-        tree.pack(fill=tk.BOTH, expand=True)
+        tree.pack(fill=tk.BOTH, expand=True, pady=10)
 
+        # --- 核心功能函数 ---
         def load_data(sql_query=None, params=()):
             for row in tree.get_children(): tree.delete(row)
             conn = self.get_conn()
@@ -288,14 +300,13 @@ class StudentSystemApp:
                              (entry_sid.get(), entry_cid.get(), score))
                 conn.commit()
                 load_data()
-            except Exception as e: messagebox.showerror("错误", "录入失败，请检查学号/课程号是否存在，分数是否为数字")
+            except Exception as e: messagebox.showerror("错误", "录入失败，检查信息是否正确，分数必须是数字。")
             finally: conn.close()
 
         def search_online():
-            """任务书要求：成绩信息的网上查询 (图形化模拟)"""
             search_id = entry_search.get().strip()
             if not search_id:
-                load_data() # 查全部
+                load_data()
             else:
                 sql = '''SELECT Student.StudentID, Student.StudentName, Course.CourseName, Grade.Score 
                          FROM Grade 
@@ -304,24 +315,36 @@ class StudentSystemApp:
                          WHERE Student.StudentID = ?'''
                 load_data(sql, (search_id,))
 
-        def sort_grades():
-            """任务书要求：能就某门课程进行成绩排序 (默认全库排序演示)"""
-            sql = '''SELECT Student.StudentID, Student.StudentName, Course.CourseName, Grade.Score 
-                     FROM Grade 
-                     JOIN Student ON Grade.StudentID = Student.StudentID 
-                     JOIN Course ON Grade.CourseID = Course.CourseID
-                     ORDER BY Grade.Score DESC'''
-            load_data(sql)
+        def sort_specific_course():
+            """核心：筛选特定课程并自定义升降序"""
+            course_keyword = entry_sort_course.get().strip()
+            
+            if not course_keyword:
+                messagebox.showwarning("提示", "请输入要排序的课程名称或课程号！\n例如：Python程序设计 或 K01")
+                return
+                
+            # 判断用户选择的是升序还是降序
+            sort_order_text = combo_sort.get()
+            if "降序" in sort_order_text:
+                order_sql = "DESC"
+            else:
+                order_sql = "ASC"
+                
+            # 执行带条件筛选和排序的SQL
+            sql = f'''
+                SELECT Student.StudentID, Student.StudentName, Course.CourseName, Grade.Score 
+                FROM Grade 
+                JOIN Student ON Grade.StudentID = Student.StudentID 
+                JOIN Course ON Grade.CourseID = Course.CourseID
+                WHERE Course.CourseID = ? OR Course.CourseName = ?
+                ORDER BY Grade.Score {order_sql}
+            '''
+            # 传入两次 course_keyword，一次匹配ID，一次匹配名称
+            load_data(sql, (course_keyword, course_keyword))
 
-        tk.Button(frame_top, text="录入成绩", command=add_grade, bg="plum").pack(side=tk.LEFT, padx=10)
-        
-        tk.Label(frame_top, text=" | 网上查询学号:").pack(side=tk.LEFT)
-        entry_search = tk.Entry(frame_top, width=10)
-        entry_search.pack(side=tk.LEFT, padx=5)
-        tk.Button(frame_top, text="🔍 查询", command=search_online, bg="lightyellow").pack(side=tk.LEFT)
-        
-        tk.Button(frame_top, text="按成绩降序排序", command=sort_grades, bg="lightgreen").pack(side=tk.LEFT, padx=10)
-        
+        tk.Button(frame_sort, text="🚀 执行筛选并排序", command=sort_specific_course, bg="lightgreen").pack(side=tk.LEFT, padx=10)
+        tk.Button(frame_sort, text="重置显示全部", command=lambda: load_data(), bg="lightblue").pack(side=tk.LEFT, padx=5)
+
         load_data()
 
 if __name__ == "__main__":
